@@ -27,7 +27,7 @@ export const Route=createFileRoute('/api/railway/reconcile')({
       'No se pudo completar la comparación. Los datos permanecen intactos. Si persiste, revisa los registros del servidor de Lovable.';
     const status=denied?401:code==='CONFIG_MISSING'||code==='DRIVER_UNAVAILABLE'?503:
       code.startsWith('CONFIG_')?400:502;
-    const isTls=code==='RAILWAY_CERT_UNTRUSTED'||code==='RAILWAY_CERT_HOSTNAME';
+    const isTls=code==='RAILWAY_CERT_UNTRUSTED'||code==='RAILWAY_CERT_HOSTNAME'||code==='RAILWAY_NETWORK';
     let caFingerprint:string|null=null;
     let tlsCode:string|null=null;
     if(isTls&&error instanceof Error){

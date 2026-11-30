@@ -68,7 +68,7 @@ async function loadRailwayConversations():Promise<RailwayConversationSnapshot[]>
     !url.password||!url.hostname)throw new ReconcileError('CONFIG_INVALID','La dirección debe ser PostgreSQL con host, usuario, contraseña y puerto.');
  if(decodeURIComponent(url.username)!=='crm_lectura')
   throw new ReconcileError('CONFIG_USER','Utiliza únicamente el usuario crm_lectura. No emplees DATABASE_PUBLIC_URL del administrador.');
- if(!/^[-a-z0-9]+\\.proxy\\.rlwy\\.net$/i.test(url.hostname)||
+ if(!/^[-a-z0-9]+\.proxy\.rlwy\.net$/i.test(url.hostname)||
     !url.port||url.pathname!=='/railway')
   throw new ReconcileError('CONFIG_INVALID','El host o la base no corresponden al proxy público PostgreSQL de Railway.');
  // Railway's postgres-ssl image issues its own private CA, so Node does not

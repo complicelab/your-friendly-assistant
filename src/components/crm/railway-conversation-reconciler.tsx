@@ -45,7 +45,7 @@ export function RailwayConversationReconciler({accessToken,onImport}:{
     {result.error.includes('no está configurada')&&
      ' Esta conexión es independiente del plugin de Railway de ChatGPT: se necesita una credencial PostgreSQL de SOLO LECTURA guardada como secreto RAILWAY_READONLY_DATABASE_URL en el servidor de Lovable Cloud.'}
   </p>}
-  {!!result?.error&&['RAILWAY_CERT_UNTRUSTED','RAILWAY_CERT_HOSTNAME'].includes(result.code||'')&&
+  {!!result?.error&&['RAILWAY_CERT_UNTRUSTED','RAILWAY_CERT_HOSTNAME','RAILWAY_NETWORK'].includes(result.code||'')&&
     <div className="clb-railway-tls-audit" role="status">
       <strong>Diagnóstico seguro del certificado Railway</strong>
       <p>Esta información solo identifica el CA público configurado en Lovable.

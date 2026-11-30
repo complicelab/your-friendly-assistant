@@ -27,8 +27,17 @@ export const Route=createFileRoute('/api/railway/reconcile')({
       'No se pudo completar la comparación. Los datos permanecen intactos. Si persiste, revisa los registros del servidor de Lovable.';
     const status=denied?401:code==='CONFIG_MISSING'||code==='DRIVER_UNAVAILABLE'?503:
       code.startsWith('CONFIG_')?400:502;
-    return Response.json({ok:false,error:errorText,code:denied?'AUTH':code},{status,
-      headers:{'Cache-Control':'no-store'}});
+    const isTls=code==='RAILWAY_CERT_UNTRUSTED'||code==='RAILWAY_CERT_HOSTNAME';
+    let caFingerprint:string|null=null;
+    let tlsCode:string|null=null;
+    if(isTls&&error instanceof Error){
+      const {getRailwayCaFingerprint}=await import('@/lib/railway-conversation-reconcile.server');
+      caFingerprint=getRailwayCaFingerprint();
+      if('tlsCode' in error&&typeof error.tlsCode==='string')tlsCode=error.tlsCode;
+    }
+    return Response.json({ok:false,error:errorText,code:denied?'AUTH':code,
+      ...(isTls?{caFingerprint,tlsCode}:{}),
+    },{status,headers:{'Cache-Control':'no-store'}});
    }
   },
  }}

@@ -72,6 +72,20 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
   expect(server).toContain("url.pathname!=='/railway'");
   expect(server).not.toContain("ssl:{rejectUnauthorized:false}");
  });
+ it('returns specific TLS errors and only a safe fingerprint for comparison',()=>{
+  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
+  const ui=readFileSync('src/components/crm/railway-conversation-reconciler.tsx','utf8');
+  expect(server).toContain("new X509Certificate(ca).fingerprint256");
+  expect(server).toContain("'RAILWAY_CERT_UNTRUSTED'");
+  expect(server).toContain("'RAILWAY_CERT_HOSTNAME'");
+  expect(server).toContain("'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'");
+  expect(server).toContain("'ERR_TLS_CERT_ALTNAME_INVALID'");
+  expect(route).toContain("caFingerprint=getRailwayCaFingerprint()");
+  expect(route).not.toContain("ca:ca");
+  expect(ui).toContain("Huella SHA-256 del certificado en Lovable");
+  expect(ui).toContain("result.caFingerprint");
+  expect(ui).not.toContain("ssl:{rejectUnauthorized:false}");
+ });
  it('ships Postgres in production dependencies and not only development',()=>{
   const p=JSON.parse(readFileSync('package.json','utf8')) as {
    dependencies:Record<string,string>;devDependencies:Record<string,string>

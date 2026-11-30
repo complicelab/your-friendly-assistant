@@ -25,9 +25,28 @@ type Contact=ContactIdentity & {full_name:string;solution_interest:string|null};
 type Meeting={id:string;contact_id:string;external_calendar_id:string|null;starts_at:string;ends_at:string;status:string;source:string;attendance_status:string;calendar_cancel_pending:boolean};
 export async function loadAll(table:string,columns:string){
  const result:Record<string,unknown>[]=[];
+ const labels:Record<string,string>={
+  crm_contacts:'contactos',
+  crm_meetings:'reuniones',
+  crm_calendar_event_reviews:'revisión de eventos de Calendar',
+ };
+ const label=labels[table]||'registros';
  for(let offset=0;offset<20000;offset+=1000){
   const {data,error}=await db.from(table).select(columns).range(offset,offset+999);
-  if(error)throw Error('No se pudieron cargar datos del CRM.');
+  if(error){
+   // Never log records, credentials, SQL statements or unrestricted backend
+   // details. The named table and standardized DB code are sufficient to
+   // diagnose a migration vs permissions mismatch.
+   const code=String(error.code||'UNKNOWN');
+   const missing=['42P01','42703','PGRST204','PGRST205'].includes(code);
+   const permission=['42501'].includes(code);
+   console.warn('[calendar] CRM lookup failed:',table,'code:',code);
+   throw Error(missing
+    ?'No se pudieron cargar '+label+' del CRM: falta una tabla o columna requerida. Revisa las migraciones de Calendar en Lovable Cloud.'
+    :permission
+      ?'No se pudieron cargar '+label+' del CRM: permisos insuficientes en el backend.'
+      :'No se pudieron cargar '+label+' del CRM. Revisa la conexión del servidor con Lovable Cloud.');
+  }
   result.push(...((data||[]) as unknown as Record<string,unknown>[]));
   if(!data||data.length<1000)return result;
  }

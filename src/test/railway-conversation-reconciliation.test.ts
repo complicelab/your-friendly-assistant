@@ -67,8 +67,8 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
   const p=JSON.parse(readFileSync('package.json','utf8')) as {
    dependencies:Record<string,string>;devDependencies:Record<string,string>
   };
-  expect(p.dependencies.postgres).toBeDefined();
-  expect(p.devDependencies.postgres).toBeUndefined();
+  expect(p.dependencies['postgres']).toBeDefined();
+  expect(p.devDependencies['postgres']).toBeUndefined();
  });
  it('classifies failures without returning credentials, server connection strings or SQL',()=>{
   const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');

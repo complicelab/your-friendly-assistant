@@ -23,7 +23,9 @@ export function RailwayConversationReconciler({accessToken,onImport}:{
    const body=await response.json() as Result;
    if(!response.ok||!body.ok){setResult({
      ok:false,error:body.error||'No fue posible conciliar.',
-     code:body.code,tlsCode:body.tlsCode,caFingerprint:body.caFingerprint,
+     ...(body.code!==undefined?{code:body.code}:{}),
+     ...(body.tlsCode!==undefined?{tlsCode:body.tlsCode}:{}),
+     ...(body.caFingerprint!==undefined?{caFingerprint:body.caFingerprint}:{}),
    });return;}
    setResult(body);
    if(action==='import'&&Number(body.imported)>0)onImport();

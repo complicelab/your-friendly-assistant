@@ -18,11 +18,16 @@ export const Route=createFileRoute('/api/railway/reconcile')({
    }catch(error){
     const message=error instanceof Error?error.message:'No se pudo conciliar Railway.';
     const denied=message==='NO_AUTH';
-    const config=message.startsWith('Falta configurar RAILWAY_READONLY_DATABASE_URL');
-    const errorText=denied?'Acceso denegado.':
-      config?'La integración de lectura de Railway aún no está configurada en Lovable Cloud.':
-      'La conciliación no pudo completarse. No se modificó Railway.';
-    return Response.json({ok:false,error:errorText,configured:!config},{status:denied?401:config?503:500,
+    // The server classifies errors into short, human-safe messages: never
+    // forward raw connection strings, SQL exception details or credentials.
+    const code=error instanceof Error&&error.name==='ReconcileError'&&
+      'code' in error && typeof error.code==='string'?error.code:'UNKNOWN';
+    const safe=code!=='UNKNOWN';
+    const errorText=denied?'Acceso denegado.':safe?message:
+      'No se pudo completar la comparación. Los datos permanecen intactos. Si persiste, revisa los registros del servidor de Lovable.';
+    const status=denied?401:code==='CONFIG_MISSING'||code==='DRIVER_UNAVAILABLE'?503:
+      code.startsWith('CONFIG_')?400:502;
+    return Response.json({ok:false,error:errorText,code:denied?'AUTH':code},{status,
       headers:{'Cache-Control':'no-store'}});
    }
   },

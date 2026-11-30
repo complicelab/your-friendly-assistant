@@ -63,6 +63,26 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
  const ui=readFileSync('src/components/crm/railway-conversation-reconciler.tsx','utf8');
  const admin=readFileSync('src/routes/admin.tsx','utf8');
+ it('ships Postgres in production dependencies and not only development',()=>{
+  const p=JSON.parse(readFileSync('package.json','utf8')) as {
+   dependencies:Record<string,string>;devDependencies:Record<string,string>
+  };
+  expect(p.dependencies['postgres']).toBeDefined();
+  expect(p.devDependencies['postgres']).toBeUndefined();
+ });
+ it('classifies failures without returning credentials, server connection strings or SQL',()=>{
+  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
+  const route=readFileSync('src/routes/api.railway.reconcile.ts','utf8');
+  expect(server).toContain('RAILWAY_AUTH');
+  expect(server).toContain('RAILWAY_PERMISSION');
+  expect(server).toContain('RAILWAY_NETWORK');
+  expect(server).toContain('CONFIG_MISSING');
+  expect(server).toContain('DRIVER_UNAVAILABLE');
+  expect(server).toContain("decodeURIComponent(url.username)!=='crm_lectura'");
+  expect(route).toContain("'code' in error");
+  expect(route).toContain("code:denied?'AUTH':code");
+  expect(route).not.toContain('error.stack');
+ });
  it('requires admin, protects the connection secret and supports preview',()=>{
   expect(route).toContain('requireCalendarAdmin(request)');
   expect(route).toContain("body.action!=='preview'&&body.action!=='import'");

@@ -88,6 +88,17 @@ describe('CRM calendar must not show unverified meetings as green',()=>{
   expect(agenda).toContain("chatBookingClaimsWithoutReservation");
  });
 });
+describe('Calendar CRM sync diagnoses missing migrations and permissions',()=>{
+ const sync=readFileSync('src/lib/google-calendar-sync.server.ts','utf8');
+ it('identifies which CRM resource is missing without exposing customer records',()=>{
+  expect(sync).toContain("crm_contacts:'contactos'");
+  expect(sync).toContain("crm_meetings:'reuniones'");
+  expect(sync).toContain("crm_calendar_event_reviews:'revisión de eventos de Calendar'");
+  expect(sync).toContain("error.code");
+  expect(sync).toContain('falta una tabla o columna requerida');
+  expect(sync).not.toContain("console.warn(error)");
+ });
+});
 describe('Google sync cannot fabricate a customer confirmation',()=>{
  const sync=readFileSync('src/lib/google-calendar-sync.server.ts','utf8');
  it('never sets a cancelled meeting back to confirmed',()=>{

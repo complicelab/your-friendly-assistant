@@ -4,30 +4,66 @@
  * Railway connection must use a dedicated SELECT-only Postgres account.
  */
 import type {RailwayConversationSnapshot} from '@/lib/railway-conversation-reconcile';
+import {X509Certificate} from 'node:crypto';
 import {reconciliationPreview} from '@/lib/railway-conversation-reconcile';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabaseAdmin} from '@/integrations/supabase/client.server';
 
 type ReconcileErrorCode=
  'CONFIG_MISSING'|'CONFIG_INVALID'|'CONFIG_USER'|'TLS_CA_MISSING'|'TLS_CA_INVALID'|'DRIVER_UNAVAILABLE'|
- 'RAILWAY_NETWORK'|'RAILWAY_AUTH'|'RAILWAY_PERMISSION'|'RAILWAY_SCHEMA'|
+ 'RAILWAY_NETWORK'|'RAILWAY_CERT_UNTRUSTED'|'RAILWAY_CERT_HOSTNAME'|'RAILWAY_AUTH'|'RAILWAY_PERMISSION'|'RAILWAY_SCHEMA'|
  'RAILWAY_QUERY'|'CRM_ACCESS'|'CRM_VOLUME';
 
 export class ReconcileError extends Error {
- constructor(public readonly code:ReconcileErrorCode,message:string){
+ constructor(public readonly code:ReconcileErrorCode,message:string,
+  public readonly tlsCode:string|null=null){
   super(message);this.name='ReconcileError';
  }
+}
+/** Public certificate fingerprint is safe to show to the authenticated admin.
+ * Never return the CA PEM, password, full connection URL or conversation text. */
+export function getRailwayCaFingerprint():string|null {
+ const encoded=String(process.env['RAILWAY_POSTGRES_CA_BASE64']||'').trim();
+ if(!encoded||encoded.length>16000)return null;
+ try{
+  const ca=Buffer.from(encoded,'base64').toString('utf8');
+  return new X509Certificate(ca).fingerprint256;
+ }catch{return null;}
+}
+function tlsCodes(error:unknown):string[] {
+ const codes:string[]=[];
+ const visited=new Set<unknown>();
+ let value=error;
+ for(let i=0;i<4;i++){
+  if(!value||typeof value!=='object'||visited.has(value))break;
+  visited.add(value);
+  const obj=value as {code?:unknown;cause?:unknown};
+  if(typeof obj.code==='string')codes.push(obj.code);
+  value=obj.cause;
+ }
+ return codes;
 }
 function classifyRailwayError(error:unknown):ReconcileError {
  if(error instanceof ReconcileError)return error;
  const source=error as {code?:unknown;message?:unknown};
  const code=String(source?.code||'');
  const msg=String(source?.message||'').toLowerCase();
- // Never copy the underlying PostgreSQL error (which may contain SQL,
- // connection parameters or user-controlled data) to the client.
- if(['UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','CERT_HAS_EXPIRED','ERR_TLS_CERT_ALTNAME_INVALID'].includes(code)||
-     /certificate verify failed|self.signed certificate|unknown ca/.test(msg))
-  return new ReconcileError('TLS_CA_INVALID','Railway presenta un certificado TLS que no coincide con el certificado público configurado. Verifica el CA actual de Postgres.');
+ const codes=tlsCodes(error);
+ // Only return allowlisted error codes; never expose raw server messages,
+ // SQL, connection parameters or authenticated client data.
+ const hostnameCode=codes.find(x=>x==='ERR_TLS_CERT_ALTNAME_INVALID');
+ if(hostnameCode)
+  return new ReconcileError('RAILWAY_CERT_HOSTNAME',
+   'El certificado de Railway tiene un nombre de servidor distinto al esperado por la conexión segura.',
+   hostnameCode);
+ const trustCodes=['UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_GET_ISSUER_CERT','SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT','CERT_HAS_EXPIRED','CERT_NOT_YET_VALID'];
+ const trustCode=codes.find(x=>trustCodes.includes(x));
+ if(trustCode||/certificate verify failed|self.signed certificate|unknown ca/i.test(msg))
+  return new ReconcileError('RAILWAY_CERT_UNTRUSTED',
+   'El certificado TLS del servidor no se puede validar con la CA configurada. Compara las huellas SHA-256 del CA en Railway y Lovable.',
+   trustCode||null);
  if(['28P01','28000'].includes(code)||/password authentication failed|authentication failed/.test(msg))
   return new ReconcileError('RAILWAY_AUTH','Railway rechazó las credenciales de crm_lectura. Revisa la contraseña del secreto en Lovable.');
  if(code==='42501'||/permission denied/.test(msg))
@@ -85,6 +121,13 @@ async function loadRailwayConversations():Promise<RailwayConversationSnapshot[]>
  if(!ca.includes('-----BEGIN CERTIFICATE-----')||
     !ca.includes('-----END CERTIFICATE-----'))
   throw new ReconcileError('TLS_CA_INVALID','El valor de Railway CA no contiene un certificado PEM válido.');
+ try{
+  const cert=new X509Certificate(ca);
+  if(Date.parse(cert.validFrom)>Date.now()||Date.parse(cert.validTo)<Date.now())
+   throw Error('outdated');
+ }catch{
+  throw new ReconcileError('TLS_CA_INVALID','El CA guardado en Lovable no es un certificado X.509 válido y vigente.');
+ }
  let postgres:typeof import('postgres').default;
  try{({default:postgres}=await import('postgres'));}
  catch{throw new ReconcileError('DRIVER_UNAVAILABLE','El servidor no tiene disponible el controlador PostgreSQL. Es necesario desplegar la dependencia de producción.');}

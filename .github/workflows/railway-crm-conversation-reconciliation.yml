@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - feat/railway-crm-conversation-reconciliation-20261127
+      - fix/railway-postgres-tls-ca-20261130
     paths:
       - "src/lib/railway-conversation-reconcile.ts"
       - "src/lib/railway-conversation-reconcile.server.ts"

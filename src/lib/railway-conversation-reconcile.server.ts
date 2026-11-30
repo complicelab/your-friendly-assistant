@@ -9,7 +9,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabaseAdmin} from '@/integrations/supabase/client.server';
 
 type ReconcileErrorCode=
- 'CONFIG_MISSING'|'CONFIG_INVALID'|'CONFIG_USER'|'DRIVER_UNAVAILABLE'|
+ 'CONFIG_MISSING'|'CONFIG_INVALID'|'CONFIG_USER'|'TLS_CA_MISSING'|'TLS_CA_INVALID'|'DRIVER_UNAVAILABLE'|
  'RAILWAY_NETWORK'|'RAILWAY_AUTH'|'RAILWAY_PERMISSION'|'RAILWAY_SCHEMA'|
  'RAILWAY_QUERY'|'CRM_ACCESS'|'CRM_VOLUME';
 
@@ -25,6 +25,9 @@ function classifyRailwayError(error:unknown):ReconcileError {
  const msg=String(source?.message||'').toLowerCase();
  // Never copy the underlying PostgreSQL error (which may contain SQL,
  // connection parameters or user-controlled data) to the client.
+ if(['UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','CERT_HAS_EXPIRED','ERR_TLS_CERT_ALTNAME_INVALID'].includes(code)||
+     /certificate verify failed|self.signed certificate|unknown ca/.test(msg))
+  return new ReconcileError('TLS_CA_INVALID','Railway presenta un certificado TLS que no coincide con el certificado público configurado. Verifica el CA actual de Postgres.');
  if(['28P01','28000'].includes(code)||/password authentication failed|authentication failed/.test(msg))
   return new ReconcileError('RAILWAY_AUTH','Railway rechazó las credenciales de crm_lectura. Revisa la contraseña del secreto en Lovable.');
  if(code==='42501'||/permission denied/.test(msg))
@@ -65,11 +68,36 @@ async function loadRailwayConversations():Promise<RailwayConversationSnapshot[]>
     !url.password||!url.hostname)throw new ReconcileError('CONFIG_INVALID','La dirección debe ser PostgreSQL con host, usuario, contraseña y puerto.');
  if(decodeURIComponent(url.username)!=='crm_lectura')
   throw new ReconcileError('CONFIG_USER','Utiliza únicamente el usuario crm_lectura. No emplees DATABASE_PUBLIC_URL del administrador.');
+ if(!/^[-a-z0-9]+\.proxy\.rlwy\.net$/i.test(url.hostname)||
+    !url.port||url.pathname!=='/railway')
+  throw new ReconcileError('CONFIG_INVALID','El host o la base no corresponden al proxy público PostgreSQL de Railway.');
+ // Railway's postgres-ssl image issues its own private CA, so Node does not
+ // trust it by default. Verify against the exact CA for this Railway service.
+ // Never disable rejectUnauthorized: that would allow interception of the
+ // dedicated read-only credential and the customer conversation history.
+ const encodedCa=String(process.env['RAILWAY_POSTGRES_CA_BASE64']||'').trim();
+ if(!encodedCa)throw new ReconcileError('TLS_CA_MISSING','Falta el certificado público CA de PostgreSQL en Lovable Cloud (RAILWAY_POSTGRES_CA_BASE64).');
+ if(encodedCa.length>16000||!/^[a-zA-Z0-9+/]+={0,2}$/.test(encodedCa))
+  throw new ReconcileError('TLS_CA_INVALID','El certificado CA de Railway tiene un formato inválido. Vuelve a copiar el archivo root.crt codificado en Base64.');
+ let ca='';
+ try{ca=Buffer.from(encodedCa,'base64').toString('utf8');}
+ catch{throw new ReconcileError('TLS_CA_INVALID','No se pudo decodificar el certificado CA público de Railway.');}
+ if(!ca.includes('-----BEGIN CERTIFICATE-----')||
+    !ca.includes('-----END CERTIFICATE-----'))
+  throw new ReconcileError('TLS_CA_INVALID','El valor de Railway CA no contiene un certificado PEM válido.');
  let postgres:typeof import('postgres').default;
  try{({default:postgres}=await import('postgres'));}
  catch{throw new ReconcileError('DRIVER_UNAVAILABLE','El servidor no tiene disponible el controlador PostgreSQL. Es necesario desplegar la dependencia de producción.');}
- const sql=postgres(connection,{max:1,prepare:false,connect_timeout:8,
-  idle_timeout:5,ssl:'require',onnotice:()=>{}});
+ // The template's server certificate is issued for DNS:localhost (and may
+ // include a private Railway hostname), not the public TCP proxy hostname.
+ // Because TCP Proxy routes to this exact database, certificate validation
+ // uses the trusted service-specific CA and its advertised DNS:localhost.
+ // Remove the URL-level mode to avoid overriding the explicit TLS options.
+ const verifiedUrl=new URL(connection);
+ verifiedUrl.searchParams.delete('sslmode');
+ const sql=postgres(verifiedUrl.toString(),{max:1,prepare:false,connect_timeout:8,
+  idle_timeout:5,ssl:{ca,servername:'localhost',rejectUnauthorized:true},
+  onnotice:()=>{}});
  try{
   // Histories stay entirely server-side; only a role/direction signal is used.
   // Neither chat text nor phone numbers are sent to the browser or logs.

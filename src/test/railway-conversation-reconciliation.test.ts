@@ -63,6 +63,15 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
  const ui=readFileSync('src/components/crm/railway-conversation-reconciler.tsx','utf8');
  const admin=readFileSync('src/routes/admin.tsx','utf8');
+ it('requires service-specific CA and explicitly verifies TLS identity',()=>{
+  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
+  expect(server).toContain("RAILWAY_POSTGRES_CA_BASE64");
+  expect(server).toContain("verifiedUrl.searchParams.delete('sslmode')");
+  expect(server).toContain("ssl:{ca,servername:'localhost',rejectUnauthorized:true}");
+  expect(server).toContain("if(!ca.includes('-----BEGIN CERTIFICATE-----')");
+  expect(server).toContain("url.pathname!=='/railway'");
+  expect(server).not.toContain("ssl:{rejectUnauthorized:false}");
+ });
  it('ships Postgres in production dependencies and not only development',()=>{
   const p=JSON.parse(readFileSync('package.json','utf8')) as {
    dependencies:Record<string,string>;devDependencies:Record<string,string>
@@ -87,7 +96,10 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
   expect(route).toContain('requireCalendarAdmin(request)');
   expect(route).toContain("body.action!=='preview'&&body.action!=='import'");
   expect(server).toContain("process.env['RAILWAY_READONLY_DATABASE_URL']");
-  expect(server).toContain("ssl:'require'");
+  expect(server).toContain("process.env['RAILWAY_POSTGRES_CA_BASE64']");
+  expect(server).toContain("rejectUnauthorized:true");
+  expect(server).toContain("servername:'localhost'");
+  expect(server).not.toContain('rejectUnauthorized:false');
   expect(ui).toContain("request('preview')");
  });
  it('reuses CRM phone-scoped idempotent RPC and never changes appointments',()=>{

@@ -39,6 +39,7 @@ import { Route as ServiciosPaginasWebManizalesRouteImport } from './routes/servi
 import { Route as ServiciosPublicidadMetaAdsRouteImport } from './routes/servicios.publicidad-meta-ads'
 import { Route as ApiCalendarCallbackRouteImport } from './routes/api.calendar.callback'
 import { Route as ApiCalendarCronRouteImport } from './routes/api.calendar.cron'
+import { Route as ApiRailwayReconcileRouteImport } from './routes/api.railway.reconcile'
 import { Route as ApiPublicCalendarAttendanceRouteImport } from './routes/api/public/calendar/attendance'
 
 const IndexRoute = IndexRouteImport.update({
@@ -194,6 +195,11 @@ const ApiCalendarCronRoute = ApiCalendarCronRouteImport.update({
   path: '/cron',
   getParentRoute: () => ApiCalendarRoute,
 } as any)
+const ApiRailwayReconcileRoute = ApiRailwayReconcileRouteImport.update({
+  id: '/api/railway/reconcile',
+  path: '/api/railway/reconcile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCalendarAttendanceRoute =
   ApiPublicCalendarAttendanceRouteImport.update({
     id: '/api/public/calendar/attendance',
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/servicios/publicidad-meta-ads': typeof ServiciosPublicidadMetaAdsRoute
   '/api/calendar/callback': typeof ApiCalendarCallbackRoute
   '/api/calendar/cron': typeof ApiCalendarCronRoute
+  '/api/railway/reconcile': typeof ApiRailwayReconcileRoute
   '/api/public/calendar/attendance': typeof ApiPublicCalendarAttendanceRoute
 }
 export interface FileRoutesByTo {
@@ -265,6 +272,7 @@ export interface FileRoutesByTo {
   '/servicios/publicidad-meta-ads': typeof ServiciosPublicidadMetaAdsRoute
   '/api/calendar/callback': typeof ApiCalendarCallbackRoute
   '/api/calendar/cron': typeof ApiCalendarCronRoute
+  '/api/railway/reconcile': typeof ApiRailwayReconcileRoute
   '/api/public/calendar/attendance': typeof ApiPublicCalendarAttendanceRoute
 }
 export interface FileRoutesById {
@@ -299,6 +307,7 @@ export interface FileRoutesById {
   '/servicios/publicidad-meta-ads': typeof ServiciosPublicidadMetaAdsRoute
   '/api/calendar/callback': typeof ApiCalendarCallbackRoute
   '/api/calendar/cron': typeof ApiCalendarCronRoute
+  '/api/railway/reconcile': typeof ApiRailwayReconcileRoute
   '/api/public/calendar/attendance': typeof ApiPublicCalendarAttendanceRoute
 }
 export interface FileRouteTypes {
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/servicios/publicidad-meta-ads'
     | '/api/calendar/callback'
     | '/api/calendar/cron'
+    | '/api/railway/reconcile'
     | '/api/public/calendar/attendance'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -367,6 +377,7 @@ export interface FileRouteTypes {
     | '/servicios/publicidad-meta-ads'
     | '/api/calendar/callback'
     | '/api/calendar/cron'
+    | '/api/railway/reconcile'
     | '/api/public/calendar/attendance'
   id:
     | '__root__'
@@ -400,6 +411,7 @@ export interface FileRouteTypes {
     | '/servicios/publicidad-meta-ads'
     | '/api/calendar/callback'
     | '/api/calendar/cron'
+    | '/api/railway/reconcile'
     | '/api/public/calendar/attendance'
   fileRoutesById: FileRoutesById
 }
@@ -432,6 +444,7 @@ export interface RootRouteChildren {
   ServiciosSlugRoute: typeof ServiciosSlugRoute
   ServiciosPaginasWebManizalesRoute: typeof ServiciosPaginasWebManizalesRoute
   ServiciosPublicidadMetaAdsRoute: typeof ServiciosPublicidadMetaAdsRoute
+  ApiRailwayReconcileRoute: typeof ApiRailwayReconcileRoute
   ApiPublicCalendarAttendanceRoute: typeof ApiPublicCalendarAttendanceRoute
 }
 
@@ -647,6 +660,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCalendarCronRouteImport
       parentRoute: typeof ApiCalendarRoute
     }
+    '/api/railway/reconcile': {
+      id: '/api/railway/reconcile'
+      path: '/api/railway/reconcile'
+      fullPath: '/api/railway/reconcile'
+      preLoaderRoute: typeof ApiRailwayReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/calendar/attendance': {
       id: '/api/public/calendar/attendance'
       path: '/api/public/calendar/attendance'
@@ -700,6 +720,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServiciosSlugRoute: ServiciosSlugRoute,
   ServiciosPaginasWebManizalesRoute: ServiciosPaginasWebManizalesRoute,
   ServiciosPublicidadMetaAdsRoute: ServiciosPublicidadMetaAdsRoute,
+  ApiRailwayReconcileRoute: ApiRailwayReconcileRoute,
   ApiPublicCalendarAttendanceRoute: ApiPublicCalendarAttendanceRoute,
 }
 export const routeTree = rootRouteImport

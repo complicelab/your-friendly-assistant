@@ -37,6 +37,21 @@ export function normalizeRailwayWhatsappId(value:string):string|null{
  return digits;
 }
 
+// The agent sometimes sends its own follow-up instructions as user-prompt.
+// Strip only recognized internal prefixes; unknown or incomplete notes need review.
+function hasCustomerText(content:string):boolean{
+ let remaining=content.trim();
+ while(remaining.startsWith('[NOTA INTERNA:')){
+  if(/^\[NOTA INTERNA: hace unas horas esta persona dejó de responder|^\[NOTA INTERNA: hace unas horas le enviaste el botón/i.test(remaining))return false;
+  const end=remaining.indexOf(']');
+  if(end<0)return false;
+  const note=remaining.slice(0,end+1);
+  if(/la persona envió (?:una nota de voz|una foto|un documento|un video)/i.test(note))return true;
+  remaining=remaining.slice(end+1).trim();
+ }
+ return remaining.length>0;
+}
+
 function isIncoming(value:unknown){
  const msg=asObject(value);if(!msg)return false;
  // Pydantic AI requests contain typed parts, not legacy role fields.
@@ -46,7 +61,7 @@ function isIncoming(value:unknown){
   return msg['parts'].slice(0,500).some(value=>{
    const part=asObject(value);
    return part?.['part_kind']==='user-prompt'&&
-    typeof part['content']==='string'&&part['content'].trim().length>0;
+    typeof part['content']==='string'&&hasCustomerText(part['content']);
   });
  }
  const actor=String(msg['role']??msg['sender']??msg['actor']??'').toLowerCase();

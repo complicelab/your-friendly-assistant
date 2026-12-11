@@ -50,3 +50,15 @@ describe('audit 2: admin uses observed activity instead of static connection str
     expect(admin).toContain('Entrega no verificable desde este CRM');
   });
 });
+
+describe('Disabled contact agent queue safety',()=>{
+ const sql=readFileSync('supabase/migrations/20261211_guard_disabled_agent_jobs.sql','utf8');
+ it('checks activation before adding a contact-created job',()=>{
+  expect(sql.indexOf('if new.agent_enabled is not true')).toBeGreaterThan(-1);
+  expect(sql.indexOf('if new.agent_enabled is not true')).toBeLessThan(sql.indexOf('insert into public.crm_agent_jobs'));
+ });
+ it('cancels only untouched pending contact-created jobs for disabled contacts',()=>{
+  for(const guard of ["contact.agent_enabled is false","job.event_type = 'contact.created'","job.status = 'pendiente'","job.attempts = 0","job.processed_at is null","job.contact_id = contact.id","set status = 'cancelado'"])expect(sql).toContain(guard);
+  expect(sql).not.toMatch(/delete\s+from|update\s+public\.crm_contacts|update\s+public\.crm_tasks|update\s+public\.crm_meetings|update\s+public\.crm_notifications/i);
+ });
+});

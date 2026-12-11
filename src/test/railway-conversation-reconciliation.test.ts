@@ -28,6 +28,16 @@ describe('Railway conversation and CRM contact counts are different concepts',()
   expect(hasVerifiableInboundMessage(null)).toBe(false);
   expect(hasVerifiableInboundMessage(JSON.stringify([{role:'system',content:'Prompt'}]))).toBe(false);
  });
+
+ it('distinguishes Pydantic user messages from internal follow-ups',()=>{
+  const h=(content:string)=>JSON.stringify([{kind:'request',parts:[{part_kind:'user-prompt',content}]}]);
+  expect(hasVerifiableInboundMessage(h('Hola'))).toBe(true);
+  expect(hasVerifiableInboundMessage(h('[NOTA INTERNA: sector detectado por palabras clave: piscinas]\nHola'))).toBe(true);
+  expect(hasVerifiableInboundMessage(h('[NOTA INTERNA: hace unas horas esta persona dejó de responder antes de agendar.]'))).toBe(false);
+  expect(hasVerifiableInboundMessage(h('[NOTA INTERNA: hace unas horas le enviaste el botón para agendar.]'))).toBe(false);
+  expect(hasVerifiableInboundMessage(h('[NOTA INTERNA: datos que ya conoces de esta persona: ficha]'))).toBe(false);
+  expect(hasVerifiableInboundMessage(h('[NOTA INTERNA: la persona envió una nota de voz que no se pudo escuchar.]'))).toBe(true);
+ });
  it('deduplicates by normal phone and excludes invalid/system IDs',()=>{
   const result=railwayCandidates([row('573001112233',inbound),
    row('+57 300 111 2233',outbound),row('status@broadcast',inbound)]);

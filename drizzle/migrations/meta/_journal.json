@@ -85,6 +85,13 @@
       "when": 1795279528569,
       "tag": "0011_attendance_reply_negative_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797002633953,
+      "tag": "0012_guard_disabled_agent_jobs",
+      "breakpoints": true
     }
   ]
 }

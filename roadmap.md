@@ -1,3 +1,9 @@
+# Conciliación Railway por API HTTPS
+- [x] Sustituir la conexión PostgreSQL directa por la API HTTPS paginada con token del servidor.
+- [x] Probar paginación, autenticación, respuestas inválidas, vista previa e importación sin duplicados.
+- [ ] Comparación real desde /admin: la API de Railway responde «Internal Server Error» (500) incluso sin token; requiere corrección en Railway.
+- [ ] Publicar: pendiente de que la API de Railway funcione y de tu aprobación.
+
 # Auditoría de asistencia WhatsApp
 - [x] Auditar commit, migración real, webhook y automatizaciones existentes.
 - [x] Corregir y activar recepción segura de asistencia sin duplicar recordatorios.

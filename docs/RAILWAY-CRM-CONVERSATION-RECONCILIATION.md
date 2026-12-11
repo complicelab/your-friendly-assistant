@@ -28,27 +28,17 @@ en Railway NO garantiza que el lead se registró en CRM.
   mediante `wa_id_hash`; la conciliación usa `conversations` (wa_id).
 - No comparte texto de chats, números ni contraseñas con el navegador o logs.
 
-## Acción de configuración necesaria
-La conexión de Railway a ChatGPT NO inyecta variables al servidor de Lovable.
-Se requiere `RAILWAY_READONLY_DATABASE_URL` como secreto del entorno
-**Lovable Cloud servidor**, apuntando a Postgres de Railway con una cuenta
-que solo posea permiso SELECT para `public.conversations`.
-
-La URL debe ser externa y accesible desde Lovable Cloud, con TLS. Crear una
-cuenta PostgreSQL limitada, nunca reutilizar la cuenta administradora ni
-compartir una cadena de conexión en ChatGPT. Una vez configurado:
-1. Publicar la versión de main que incluya este módulo.
-2. Abrir /admin → Configuración → «Comparar registros».
-3. Revisar los conteos exactos: conversaciones, WhatsApp válidos, ya en CRM,
-   candidatos con entrada verificable y formato de historial no reconocido.
-4. Importar explícitamente candidatos; comprobar totales y que no hubo duplicados.
-5. Repetir vista previa: `readyToImport` debería quedar en cero para los
-   perfiles importados, mientras `needsReview` requiere auditoría humana.
-
-Si Railway almacena `history_json` con otra estructura, se necesita
-adaptar el detector de entrada ANTES de usar «Importar». Jamás importar
-automáticamente sistemas, campañas de mensajes solo salientes o histories
-ilegibles como clientes reales.
+## Conexión (fase 2: API HTTPS)
+Lovable ya no abre conexiones TCP a PostgreSQL. El servidor llama a
+`GET /internal/crm/conversations` del servicio `agente-whatsapp-complicelab`
+(o a `RAILWAY_CRM_API_URL` si se define), con `Authorization: Bearer` usando
+`RAILWAY_CRM_API_TOKEN` (mismo valor que `CRM_READ_API_TOKEN` en Railway).
+Respuesta esperada: `{items:[{wa_id,updated_at,history_json}], next_cursor}`,
+páginas de 200 y tope global de 5.000. Errores: `RAILWAY_API_AUTH` (401/403),
+`RAILWAY_API_UNAVAILABLE` (5xx, 429, red o timeout de 10 s),
+`RAILWAY_API_CONTRACT` (formato inválido o cursor repetido).
+`RAILWAY_READONLY_DATABASE_URL` y `RAILWAY_POSTGRES_CA_BASE64` siguen guardados
+pero ya no se usan; se eliminarán solo con autorización.
 
 ## Límites
 Este módulo no convierte automáticamente chats en «Interesados» o
@@ -66,6 +56,6 @@ añadir captura verificable de primera conversación en una fase posterior.
 ## Seguridad
 - Solo administrador autenticado `complicelab@gmail.com` mediante JWT.
 - Importación solo bajo acción explícita; vista previa nunca modifica.
-- Railway SELECT-only, LIMIT seguro, TLS, sin materializar secretos ni texto.
+- Lectura por HTTPS autenticado con TLS verificado, límite seguro, sin materializar secretos ni texto.
 - Las credenciales de Railway y Lovable no se trasladan al frontend.
 - La respuesta HTTP solo contiene cifras agregadas, sin WhatsApp.

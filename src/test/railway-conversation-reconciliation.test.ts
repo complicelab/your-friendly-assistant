@@ -63,57 +63,18 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
  const ui=readFileSync('src/components/crm/railway-conversation-reconciler.tsx','utf8');
  const admin=readFileSync('src/routes/admin.tsx','utf8');
- it('requires service-specific CA and explicitly verifies TLS identity',()=>{
-  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
-  expect(server).toContain("RAILWAY_POSTGRES_CA_BASE64");
-  expect(server).toContain("verifiedUrl.searchParams.delete('sslmode')");
-  expect(server).toContain("ssl:{ca,servername:'localhost',rejectUnauthorized:true}");
-  expect(server).toContain("if(!ca.includes('-----BEGIN CERTIFICATE-----')");
-  expect(server).toContain("url.pathname!=='/railway'");
-  expect(server).not.toContain("ssl:{rejectUnauthorized:false}");
- });
- it('returns specific TLS errors and only a safe fingerprint for comparison',()=>{
-  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
-  const ui=readFileSync('src/components/crm/railway-conversation-reconciler.tsx','utf8');
-  expect(server).toContain("new X509Certificate(ca).fingerprint256");
-  expect(server).toContain("'RAILWAY_CERT_UNTRUSTED'");
-  expect(server).toContain("'RAILWAY_CERT_HOSTNAME'");
-  expect(server).toContain("'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'");
-  expect(server).toContain("'ERR_TLS_CERT_ALTNAME_INVALID'");
-  expect(route).toContain("caFingerprint=getRailwayCaFingerprint()");
-  expect(route).not.toContain("ca:ca");
-  expect(ui).toContain("Huella SHA-256 del certificado en Lovable");
-  expect(ui).toContain("result.caFingerprint");
-  expect(ui).not.toContain("ssl:{rejectUnauthorized:false}");
- });
- it('ships Postgres in production dependencies and not only development',()=>{
-  const p=JSON.parse(readFileSync('package.json','utf8')) as {
-   dependencies:Record<string,string>;devDependencies:Record<string,string>
-  };
-  expect(p.dependencies['postgres']).toBeDefined();
-  expect(p.devDependencies['postgres']).toBeUndefined();
- });
- it('classifies failures without returning credentials, server connection strings or SQL',()=>{
-  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
-  const route=readFileSync('src/routes/api.railway.reconcile.ts','utf8');
-  expect(server).toContain('RAILWAY_AUTH');
-  expect(server).toContain('RAILWAY_PERMISSION');
-  expect(server).toContain('RAILWAY_NETWORK');
-  expect(server).toContain('CONFIG_MISSING');
-  expect(server).toContain('DRIVER_UNAVAILABLE');
-  expect(server).toContain("decodeURIComponent(url.username)!=='crm_lectura'");
-  expect(route).toContain("'code' in error");
-  expect(route).toContain("code:denied?'AUTH':code");
+ it('uses HTTPS API with server-only bearer token and no direct Postgres',()=>{
+  expect(server).toContain("process.env['RAILWAY_CRM_API_TOKEN']");
+  expect(server).toContain('Authorization:`Bearer ${token}`');
+  expect(server).not.toContain("import('postgres')");
+  expect(server).not.toContain('rejectUnauthorized');
+  expect(ui).not.toContain('RAILWAY_CRM_API_TOKEN');
   expect(route).not.toContain('error.stack');
+  expect(route).toContain("code:denied?'AUTH':code");
  });
  it('requires admin, protects the connection secret and supports preview',()=>{
   expect(route).toContain('requireCalendarAdmin(request)');
   expect(route).toContain("body.action!=='preview'&&body.action!=='import'");
-  expect(server).toContain("process.env['RAILWAY_READONLY_DATABASE_URL']");
-  expect(server).toContain("process.env['RAILWAY_POSTGRES_CA_BASE64']");
-  expect(server).toContain("rejectUnauthorized:true");
-  expect(server).toContain("servername:'localhost'");
-  expect(server).not.toContain('rejectUnauthorized:false');
   expect(ui).toContain("request('preview')");
  });
  it('reuses CRM phone-scoped idempotent RPC and never changes appointments',()=>{

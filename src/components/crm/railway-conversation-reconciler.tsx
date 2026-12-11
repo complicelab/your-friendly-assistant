@@ -4,7 +4,7 @@ import './railway-conversation-reconciler.css';
 
 type Result={ok:boolean;error?:string;mode?:'preview'|'import';
  counts?:RailwayReconciliationPreview;imported?:number;errors?:number;
- code?:string;tlsCode?:string|null;caFingerprint?:string|null};
+ code?:string};
 export function RailwayConversationReconciler({accessToken,onImport}:{
  accessToken:string;onImport:()=>void;
 }){
@@ -24,8 +24,6 @@ export function RailwayConversationReconciler({accessToken,onImport}:{
    if(!response.ok||!body.ok){setResult({
      ok:false,error:body.error||'No fue posible conciliar.',
      ...(body.code!==undefined?{code:body.code}:{}),
-     ...(body.tlsCode!==undefined?{tlsCode:body.tlsCode}:{}),
-     ...(body.caFingerprint!==undefined?{caFingerprint:body.caFingerprint}:{}),
    });return;}
    setResult(body);
    if(action==='import'&&Number(body.imported)>0)onImport();
@@ -40,25 +38,12 @@ export function RailwayConversationReconciler({accessToken,onImport}:{
     onClick={()=>void request('preview')}>{busy?'Comparando…':'Comparar registros'}</button>
   </div>
   <p className="clb-muted">El total de «Oportunidades» cuenta contactos guardados en Lovable Cloud,
-   no todas las conversaciones del agente. Esta comparación consulta Railway en modo lectura,
+   no todas las conversaciones del agente. Esta comparación consulta la API segura de Railway en modo lectura,
    identifica WhatsApp únicos y evita importar números de sistema o chats sin evidencia de un
    mensaje entrante.</p>
   {result?.error&&<p className="crm-alert" role="alert">{result.error}
-    {result.error.includes('no está configurada')&&
-     ' Esta conexión es independiente del plugin de Railway de ChatGPT: se necesita una credencial PostgreSQL de SOLO LECTURA guardada como secreto RAILWAY_READONLY_DATABASE_URL en el servidor de Lovable Cloud.'}
+    {result.code&&<small> Código: {result.code}</small>}
   </p>}
-  {!!result?.error&&['RAILWAY_CERT_UNTRUSTED','RAILWAY_CERT_HOSTNAME','RAILWAY_NETWORK'].includes(result.code||'')&&
-    <div className="clb-railway-tls-audit" role="status">
-      <strong>Diagnóstico seguro del certificado Railway</strong>
-      <p>Esta información solo identifica el CA público configurado en Lovable.
-        No muestra contraseñas, la conexión, teléfonos ni conversaciones.</p>
-      <div><span>Causa</span><code>{result.code}</code></div>
-      {result.tlsCode&&<div><span>Código TLS</span><code>{result.tlsCode}</code></div>}
-      {result.caFingerprint&&<div><span>Huella SHA-256 del certificado en Lovable</span>
-        <code>{result.caFingerprint}</code></div>}
-      <p>Compara esta huella con la del archivo <code>root.crt</code> de tu PostgreSQL de Railway.
-        Si no coinciden, actualiza <code>RAILWAY_POSTGRES_CA_BASE64</code> con el CA vigente.</p>
-    </div>}
   {c&&<>
    <div className="clb-railway-counts" aria-label="Conciliación Railway y CRM">
     <div><span>Conversaciones Railway</span><strong>{c.railwayRows}</strong><small>Filas reales leídas</small></div>

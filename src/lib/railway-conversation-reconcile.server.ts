@@ -5,8 +5,9 @@
  * TCP connection to PostgreSQL is opened from Lovable.
  */
 import {z} from 'zod';
+import {extractConversationTurns} from '@/lib/railway-conversation-history';
 import type {RailwayConversationSnapshot} from '@/lib/railway-conversation-reconcile';
-import {reconciliationPreview} from '@/lib/railway-conversation-reconcile';
+import {reconciliationPreview,normalizeRailwayWhatsappId} from '@/lib/railway-conversation-reconcile';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabaseAdmin} from '@/integrations/supabase/client.server';
 
@@ -126,4 +127,17 @@ export async function reconcileRailwayContacts(action:Action,fetcher:typeof fetc
   else imported++;
  }
  return {counts,imported,errors,mode:'import'};
+}
+
+/** Called only after administrator authorization; lookup is tied to a CRM contact ID. */
+export async function loadContactConversation(contactId:string){
+ const db=supabaseAdmin as unknown as SupabaseClient;
+ const {data,error}=await db.from('crm_contacts').select('whatsapp').eq('id',contactId).maybeSingle();
+ if(error)throw new ReconcileError('CRM_ACCESS','No se pudo consultar el contacto.');
+ const phone=normalizeRailwayWhatsappId(data?.whatsapp||'');
+ if(!phone)return {found:false,turns:[],updatedAt:null};
+ const rows=(await loadRailwayConversations()).filter(row=>normalizeRailwayWhatsappId(row.wa_id)===phone);
+ if(rows.length>1)throw new ReconcileError('RAILWAY_API_CONTRACT','Hay varias conversaciones para este número. Requiere revisión.');
+ const row=rows[0];
+ return {found:!!row,turns:row?extractConversationTurns(row.history_json):[],updatedAt:row?.updated_at??null};
 }

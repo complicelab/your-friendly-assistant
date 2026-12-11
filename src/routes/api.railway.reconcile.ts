@@ -9,7 +9,13 @@ export const Route=createFileRoute('/api/railway/reconcile')({
     await requireCalendarAdmin(request);
     if(Number(request.headers.get('content-length')||'0')>1024)
       return Response.json({ok:false,error:'Solicitud demasiado grande.'},{status:413});
-    const body=await request.json() as {action?:string};
+    const body=await request.json() as {action?:string;contactId?:string};
+    if(body.action==='history'){
+      if(typeof body.contactId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(body.contactId))
+        return Response.json({ok:false,error:'Contacto inválido.'},{status:400});
+      const {loadContactConversation}=await import('@/lib/railway-conversation-reconcile.server');
+      return Response.json({ok:true,...await loadContactConversation(body.contactId)},{headers:{'Cache-Control':'no-store'}});
+    }
     if(body.action!=='preview'&&body.action!=='import')
       return Response.json({ok:false,error:'Acción no válida.'},{status:400});
     const {reconcileRailwayContacts}=await import('@/lib/railway-conversation-reconcile.server');

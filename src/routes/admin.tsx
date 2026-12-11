@@ -1,3 +1,4 @@
+import { ContactConversation } from '@/components/crm/contact-conversation';
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -638,6 +639,8 @@ function AdminCrmPage() {
                     {STATUS.map(([v,l])=><option key={v} value={v}>{l}</option>)}
                   </select>
                 </section>
+
+                {selected.whatsapp&&<ContactConversation key={selected.id+":"+selected.whatsapp} contactId={selected.id} accessToken={token}/>}
 
                 <section className="crm-section">
                   <h3>Próxima reunión</h3>

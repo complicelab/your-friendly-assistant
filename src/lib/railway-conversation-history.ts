@@ -24,15 +24,15 @@ export function extractConversationTurns(history:string|null):ConversationTurn[]
  const turns:ConversationTurn[]=[];
  for(const raw of parsed.slice(0,500)){
   const message=object(raw);
-  if(!message||!Array.isArray(message.parts))continue;
-  const speaker=message.kind==='request'?'prospecto':message.kind==='response'?'agente':null;
+  if(!message||!Array.isArray(message['parts']))continue;
+  const speaker=message['kind']==='request'?'prospecto':message['kind']==='response'?'agente':null;
   if(!speaker)continue;
-  for(const rawPart of message.parts.slice(0,500)){
+  for(const rawPart of message['parts'].slice(0,500)){
    const part=object(rawPart);
-   if(!part||typeof part.content!=='string'||part.part_kind!==(speaker==='prospecto'?'user-prompt':'text'))continue;
-   const text=speaker==='prospecto'?inboundText(part.content):part.content.trim();
+   if(!part||typeof part['content']!=='string'||part['part_kind']!==(speaker==='prospecto'?'user-prompt':'text'))continue;
+   const text=speaker==='prospecto'?inboundText(part['content']):part['content'].trim();
    if(!text||text==='NO_ENVIAR'||text.includes('[NOTA INTERNA:'))continue;
-   const time=part.timestamp??message.timestamp;
+   const time=part['timestamp']??message['timestamp'];
    turns.push({speaker,text,timestamp:typeof time==='string'&&Number.isFinite(Date.parse(time))?new Date(time).toISOString():null});
    if(turns.length>=500)return turns;
   }

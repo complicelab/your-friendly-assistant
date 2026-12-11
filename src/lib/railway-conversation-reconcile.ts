@@ -5,7 +5,7 @@
  * per person, and message_logs store many messages per conversation.
  * Counting these as the same thing leads to false "missing 68" claims.
  *
- * Only an explicit incoming user role/direction in a parseable history
+ * Only an explicit incoming user role/direction or Pydantic AI user-prompt in a parseable history
  * qualifies for automatic backfill. Unknown historical formats are held
  * for review, never silently imported.
  */
@@ -39,6 +39,16 @@ export function normalizeRailwayWhatsappId(value:string):string|null{
 
 function isIncoming(value:unknown){
  const msg=asObject(value);if(!msg)return false;
+ // Pydantic AI requests contain typed parts, not legacy role fields.
+ // Never treat tool results, thinking or response parts as inbound messages.
+ if(msg['kind']==='request'||msg['kind']==='response'){
+  if(msg['kind']!=='request'||!Array.isArray(msg['parts']))return false;
+  return msg['parts'].slice(0,500).some(value=>{
+   const part=asObject(value);
+   return part?.['part_kind']==='user-prompt'&&
+    typeof part['content']==='string'&&part['content'].trim().length>0;
+  });
+ }
  const actor=String(msg['role']??msg['sender']??msg['actor']??'').toLowerCase();
  const direction=String(msg['direction']??msg['type_direction']??'').toLowerCase();
  return ['user','human','customer','cliente','client','contact'].includes(actor)||

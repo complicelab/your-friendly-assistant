@@ -14,6 +14,8 @@ on:
       - "src/components/crm/railway-conversation-reconciler.css"
       - "src/routes/admin.tsx"
       - "src/test/railway-conversation-reconciliation.test.ts"
+      - "src/test/crm-whatsapp-audit.test.ts"
+      - "supabase/migrations/**"
       - ".github/workflows/railway-crm-conversation-reconciliation.yml"
   pull_request:
     paths:
@@ -24,6 +26,8 @@ on:
       - "src/components/crm/railway-conversation-reconciler.css"
       - "src/routes/admin.tsx"
       - "src/test/railway-conversation-reconciliation.test.ts"
+      - "src/test/crm-whatsapp-audit.test.ts"
+      - "supabase/migrations/**"
       - ".github/workflows/railway-crm-conversation-reconciliation.yml"
   workflow_dispatch:
 jobs:

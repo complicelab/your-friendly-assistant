@@ -5,7 +5,7 @@
  * per person, and message_logs store many messages per conversation.
  * Counting these as the same thing leads to false "missing 68" claims.
  *
- * Only an explicit incoming user role/direction in a parseable history
+ * Only an explicit incoming user role/direction or Pydantic AI user-prompt in a parseable history
  * qualifies for automatic backfill. Unknown historical formats are held
  * for review, never silently imported.
  */
@@ -37,8 +37,33 @@ export function normalizeRailwayWhatsappId(value:string):string|null{
  return digits;
 }
 
+// The agent sometimes sends its own follow-up instructions as user-prompt.
+// Strip only recognized internal prefixes; unknown or incomplete notes need review.
+function hasCustomerText(content:string):boolean{
+ let remaining=content.trim();
+ while(remaining.startsWith('[NOTA INTERNA:')){
+  if(/^\[NOTA INTERNA: hace unas horas esta persona dejó de responder|^\[NOTA INTERNA: hace unas horas le enviaste el botón/i.test(remaining))return false;
+  const end=remaining.indexOf(']');
+  if(end<0)return false;
+  const note=remaining.slice(0,end+1);
+  if(/la persona envió (?:una nota de voz|una foto|un documento|un video)/i.test(note))return true;
+  remaining=remaining.slice(end+1).trim();
+ }
+ return remaining.length>0;
+}
+
 function isIncoming(value:unknown){
  const msg=asObject(value);if(!msg)return false;
+ // Pydantic AI requests contain typed parts, not legacy role fields.
+ // Never treat tool results, thinking or response parts as inbound messages.
+ if(msg['kind']==='request'||msg['kind']==='response'){
+  if(msg['kind']!=='request'||!Array.isArray(msg['parts']))return false;
+  return msg['parts'].slice(0,500).some(value=>{
+   const part=asObject(value);
+   return part?.['part_kind']==='user-prompt'&&
+    typeof part['content']==='string'&&hasCustomerText(part['content']);
+  });
+ }
  const actor=String(msg['role']??msg['sender']??msg['actor']??'').toLowerCase();
  const direction=String(msg['direction']??msg['type_direction']??'').toLowerCase();
  return ['user','human','customer','cliente','client','contact'].includes(actor)||

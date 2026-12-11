@@ -1,3 +1,4 @@
+import {extractConversationTurns} from '@/lib/railway-conversation-history';
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {
@@ -101,5 +102,30 @@ describe('Railway CRM backfill is an authenticated server-only feature',()=>{
   expect(admin).toContain('RailwayConversationReconciler');
   expect(admin).toContain('Contactos CRM');
   expect(admin).toContain('Etapa cita (sin verificar)');
+ });
+});
+
+describe('Private contact transcript',()=>{
+ it('extracts only conversational text and omits known synthetic prompts and tool data',()=>{
+  const history=JSON.stringify([
+   {kind:'request',parts:[{part_kind:'user-prompt',content:'[NOTA INTERNA: sector detectado por palabras clave: piscinas]\nHola'}]},
+   {kind:'response',parts:[{part_kind:'thinking',content:'Private'},{part_kind:'tool-call',content:'Private'},{part_kind:'text',content:'Buenas tardes'}]},
+   {kind:'request',parts:[{part_kind:'tool-return',content:'Private'},{part_kind:'user-prompt',content:'[NOTA INTERNA: hace unas horas esta persona dejó de responder.]'}]},
+   {kind:'response',parts:[{part_kind:'text',content:'NO_ENVIAR'}]},
+  ]);
+  expect(extractConversationTurns(history)).toEqual([{speaker:'prospecto',text:'Hola',timestamp:null},{speaker:'agente',text:'Buenas tardes',timestamp:null}]);
+ });
+ it('rejects invalid, oversized and internal-only histories',()=>{
+  expect(extractConversationTurns(null)).toEqual([]);
+  expect(extractConversationTurns('{')).toEqual([]);
+  expect(extractConversationTurns('x'.repeat(262145))).toEqual([]);
+  expect(extractConversationTurns(JSON.stringify([{kind:'request',parts:[{part_kind:'user-prompt',content:'[NOTA INTERNA: dato privado]'}]}]))).toEqual([]);
+ });
+ it('checks admin access before transcript lookup and prevents raw history return',()=>{
+  const route=readFileSync('src/routes/api.railway.reconcile.ts','utf8');
+  const server=readFileSync('src/lib/railway-conversation-reconcile.server.ts','utf8');
+  expect(route.indexOf('await requireCalendarAdmin(request)')).toBeLessThan(route.indexOf("body.action==='history'"));
+  expect(server).toContain("select('whatsapp').eq('id',contactId)");
+  expect(server).toContain('extractConversationTurns(row.history_json)');
  });
 });
